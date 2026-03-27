@@ -102,3 +102,9 @@ dist
 
 # TernJS port file
 .tern-port
+
+# Training outputs
+training/output/
+training/.venv/
+*.pt
+__pycache__/
