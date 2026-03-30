@@ -4,7 +4,7 @@ let buttons = document.getElementById("buttons");
 let pixelRatio = Math.min(window.devicePixelRatio, 1.5);
 
 let activeColor = "#010000";
-const ruleN = 19;
+const ruleN = 32;
 for (var i = 0; i <= ruleN; i++) {
   let nbtn = document.createElement("button");
   if(i == 1){
