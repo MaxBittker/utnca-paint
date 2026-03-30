@@ -14,7 +14,7 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-from ca import CA, seed, to_glsl, CHN
+from ca import CA, seed, to_glsl, CHN, N_FILTERS
 from data import load_target, download_texture_pack, imread, to_nchw
 from losses import create_ot_loss
 
@@ -70,7 +70,7 @@ def train_rule(config, device):
                 "lr": lr,
                 "pool_size": pool_size,
                 "batch_size": batch_size,
-                "param_count": 68,
+                "param_count": CHN * (2 * (CHN + N_FILTERS * CHN) + 1),
             },
             name=f"rule{rule_index}",
         )
@@ -282,7 +282,7 @@ try:
     vol = modal.Volume.from_name("unca-training-data", create_if_missing=True)
 
     @app.function(
-        gpu="A10G",
+        gpu="A100",
         image=image,
         volumes={"/data": vol},
         timeout=3600,

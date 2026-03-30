@@ -19,10 +19,10 @@ def inject_rule(shader_path, rule_code, rule_index):
     func_pattern = re.compile(rf"^vec4\s+{func_name}\s*\(")
     hash43_pattern = re.compile(r"^vec4\s+hash43\s*\(")
     dispatch_pattern = re.compile(
-        rf"^\s*//\s*ds\s*=\s*{func_name}\s*\(\s*s\s*,\s*p\s*\)\s*;"
+        rf"^\s*//\s*ds\s*=\s*{func_name}\s*\([^)]*\)\s*;"
     )
     dispatch_active_pattern = re.compile(
-        rf"^\s*ds\s*=\s*{func_name}\s*\(\s*s\s*,\s*p\s*\)\s*;"
+        rf"^\s*ds\s*=\s*{func_name}\s*\([^)]*\)\s*;"
     )
 
     # Find existing uncommented rule function
