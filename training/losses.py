@@ -31,7 +31,7 @@ def create_ot_loss(target_img, ksize=5, leveln=5):
     """Create an OT texture loss function against target_img (NCHW tensor)."""
     from geomloss import SamplesLoss
 
-    opt_f = SamplesLoss()
+    opt_f = SamplesLoss(backend="tensorized")
     target_style = calc_styles_ot(target_img, ksize, leveln)
 
     def loss_f(imgs):

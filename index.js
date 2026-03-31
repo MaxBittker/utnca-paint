@@ -9,13 +9,8 @@ let paintElement = document.getElementById("paint");
 let pixelRatio =  Math.min(window.devicePixelRatio, 1.5);
 const regl = require("regl")({
   pixelRatio,
-  extensions: ["OES_texture_float"],
-  optionalExtensions: [
-    // "oes_texture_float_linear",
-    // "WEBGL_color_buffer_float"
-    // "WEBGL_debug_renderer_info",
-    // "WEBGL_debug_shaders"
-  ],
+  extensions: ["OES_texture_float", "WEBGL_draw_buffers"],
+  optionalExtensions: [],
 });
 let _viewportWidth = 1;
 let _viewportHeight = 1;
@@ -113,12 +108,12 @@ shaders.on("change", () => {
 });
 
 function createDoubleFBO() {
-  let fbo1 = regl.framebuffer({  
-    // format: 'rgba32f',
-  colorType: 'float'
-});
+  let fbo1 = regl.framebuffer({
+    colorCount: 2,
+    colorType: 'float'
+  });
   let fbo2 = regl.framebuffer({
-    // format: 'rgba32f',
+    colorCount: 2,
     colorType: 'float'
   });
 
@@ -152,7 +147,7 @@ const drawFboBlurred = regl({
   },
   uniforms: {
     t: ({ tick }) => tick,
-    tex: () => densityDoubleFBO.read,
+    tex: () => densityDoubleFBO.read.color[0],
     resolution: ({ viewportWidth, viewportHeight }) => [
       viewportWidth,
       viewportHeight,
@@ -186,8 +181,9 @@ let drawTriangle = regl({
       viewportHeight,
     ],
     paintTexture: paintTexture,
-    backBuffer: (_, props) =>
-      props.pop ? typedArrayTexture : densityDoubleFBO.read,
+    backBuffer0: (_, props) =>
+      props.pop ? typedArrayTexture : densityDoubleFBO.read.color[0],
+    backBuffer1: () => densityDoubleFBO.read.color[1],
   },
 
   frag: () => shaders.fragment,
@@ -204,7 +200,8 @@ let drawTriangle = regl({
   count: 3,
 });
 
-regl.frame(function ({ viewportWidth, viewportHeight }) {
+let lastSimTime = 0;
+regl.frame(function ({ viewportWidth, viewportHeight, time }) {
   let w = viewportWidth;
   let h = viewportHeight;
   // w = 512;
@@ -212,43 +209,48 @@ regl.frame(function ({ viewportWidth, viewportHeight }) {
   densityDoubleFBO.resize(w, h);
   _viewportWidth = w;
   _viewportHeight = h;
-  do {
-    pointers.forEach((pointer) => {
-      if (!pointer.down) {
-        return;
-      }
 
-      drawLine(pointer);
+  let shouldStep = time - lastSimTime >= 1 / 60;
 
-      pointer.moved = false;
+  if (shouldStep) {
+    lastSimTime = time;
+    do {
+      pointers.forEach((pointer) => {
+        if (!pointer.down) {
+          return;
+        }
 
-      drawTriangle({
-        pointer,
-        force: .5,
-        pop: false,
-        value: 1,
+        drawLine(pointer);
+
+        pointer.moved = false;
+
+        drawTriangle({
+          pointer,
+          force: .5,
+          pop: false,
+          value: 1,
+        });
+        pointer.prevTexcoordX = pointer.texcoordX;
+        pointer.prevTexcoordY = pointer.texcoordY;
+        densityDoubleFBO.swap();
       });
-      pointer.prevTexcoordX = pointer.texcoordX;
-      pointer.prevTexcoordY = pointer.texcoordY;
-      densityDoubleFBO.swap();
+    } while (processQueue() > 0);
+
+    drawTriangle({
+      pointer: offscreenPointer,
+      force: 0.0,
+      pop: doPop,
+      value: 0,
     });
-  } while (processQueue() > 0);
+    doPop = false;
+    if (undoStack.length == 0) {
+      pushState();
+    }
+    let ctx = getContext();
+    paintTexture.subimage(ctx);
 
-  drawTriangle({
-    pointer: offscreenPointer,
-    force: 0.0,
-    pop: doPop,
-    value: 0,
-  });
-  doPop = false;
-  if (undoStack.length == 0) {
-    pushState();
+    densityDoubleFBO.swap();
   }
-  let ctx = getContext();
-  paintTexture.subimage(ctx);
-
-
-  densityDoubleFBO.swap();
 
   drawFboBlurred();
 });

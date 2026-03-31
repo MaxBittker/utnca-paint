@@ -53,6 +53,26 @@ def load_target(url_or_path, device=None, size=128):
     return img_np, img_t
 
 
+def load_all_targets(device=None, size=128):
+    """Load all textures from the texture pack, returning list of (numpy, tensor) pairs."""
+    textures = download_texture_pack()
+    targets = []
+    for tex_path in textures:
+        img_np, img_t = load_target(tex_path, device=device, size=size)
+        targets.append((img_np, img_t))
+    return targets
+
+
+def load_species_targets(texture_indices, device=None, size=128):
+    """Load specific textures by index, returning list of (numpy, tensor) pairs."""
+    textures = download_texture_pack()
+    targets = []
+    for idx in texture_indices:
+        img_np, img_t = load_target(textures[idx], device=device, size=size)
+        targets.append((img_np, img_t))
+    return targets
+
+
 def download_texture_pack(dest_dir="textures", url=TEXTURES_URL):
     """Download and extract the texture pack. Returns list of image paths."""
     if os.path.isdir(dest_dir) and os.listdir(dest_dir):

@@ -1,81 +1,36 @@
-"""Auto-update fragment.glsl (and optionally paint.js) with trained rules."""
+"""Auto-update fragment.glsl (and optionally paint.js) with trained model."""
 
 import os
 import re
 
 
-def inject_rule(shader_path, rule_code, rule_index):
+def inject_model(shader_path, rule_code):
     """
-    Inject a rule function into the fragment shader.
+    Inject the nca_rule function into the fragment shader.
 
-    - If an uncommented `vec4 ruleN(...)` already exists, replace it.
-    - Otherwise, insert before `hash43`.
-    - Uncomment the dispatch line `ds = ruleN(s, p)` if commented out.
+    Replaces everything between // NCA_RULE_START and // NCA_RULE_END markers
+    (inclusive) with the new rule_code.
     """
     with open(shader_path, "r") as f:
-        lines = f.readlines()
+        content = f.read()
 
-    func_name = f"rule{rule_index}"
-    func_pattern = re.compile(rf"^vec4\s+{func_name}\s*\(")
-    hash43_pattern = re.compile(r"^vec4\s+hash43\s*\(")
-    dispatch_pattern = re.compile(
-        rf"^\s*//\s*ds\s*=\s*{func_name}\s*\([^)]*\)\s*;"
-    )
-    dispatch_active_pattern = re.compile(
-        rf"^\s*ds\s*=\s*{func_name}\s*\([^)]*\)\s*;"
-    )
+    start_marker = "// NCA_RULE_START"
+    end_marker = "// NCA_RULE_END"
 
-    # Find existing uncommented rule function
-    func_start = None
-    func_end = None
-    for i, line in enumerate(lines):
-        if func_pattern.match(line):
-            func_start = i
-            # Find the closing brace
-            brace_count = 0
-            for j in range(i, len(lines)):
-                brace_count += lines[j].count("{") - lines[j].count("}")
-                if brace_count == 0 and "{" in "".join(lines[i : j + 1]):
-                    func_end = j
-                    break
-            break
+    start_idx = content.find(start_marker)
+    end_idx = content.find(end_marker)
 
-    rule_lines = [l + "\n" for l in rule_code.split("\n")]
+    if start_idx == -1 or end_idx == -1:
+        raise ValueError(f"Could not find NCA_RULE markers in {shader_path}")
 
-    if func_start is not None and func_end is not None:
-        # Replace existing function
-        lines[func_start : func_end + 1] = rule_lines
-    else:
-        # Insert before hash43
-        insert_at = None
-        for i, line in enumerate(lines):
-            if hash43_pattern.match(line):
-                insert_at = i
-                break
-        if insert_at is not None:
-            lines[insert_at:insert_at] = rule_lines + ["\n"]
-        else:
-            # Fallback: append before main()
-            for i, line in enumerate(lines):
-                if line.strip().startswith("void main()"):
-                    insert_at = i
-                    break
-            if insert_at is not None:
-                lines[insert_at:insert_at] = rule_lines + ["\n"]
-            else:
-                raise ValueError("Could not find insertion point in shader")
-
-    # Uncomment dispatch line if commented out
-    for i, line in enumerate(lines):
-        if dispatch_pattern.match(line):
-            # Uncomment: remove leading // but keep indentation
-            lines[i] = re.sub(r"//\s*", "", line, count=1)
-            break
+    # Replace everything between markers (inclusive)
+    end_idx += len(end_marker)
+    new_content = content[:start_idx] + rule_code + content[end_idx:]
 
     with open(shader_path, "w") as f:
-        f.writelines(lines)
+        f.write(new_content)
 
-    print(f"Injected {func_name} into {shader_path}")
+    print(f"Injected nca_rule into {shader_path}")
 
 
 def update_paint_js(paint_js_path, rule_index):
